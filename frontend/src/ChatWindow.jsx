@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
-export default function ChatWindow({ socket, chatId, myId, initialMessages }) {
+export default function ChatWindow({ socket, chatId, myId, partnerName, onBack, initialMessages }) {
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
   const bottomRef = useRef(null);
@@ -39,6 +39,21 @@ export default function ChatWindow({ socket, chatId, myId, initialMessages }) {
 
   return (
     <div className="flex flex-col h-screen bg-gradient-to-b from-pink-50 to-violet-50">
+      <div className="flex items-center gap-3 p-3 bg-white/70 backdrop-blur border-b border-violet-100">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="text-violet-500 text-xl leading-none px-1"
+            aria-label="back"
+          >
+            ←
+          </button>
+        )}
+        <div className="w-8 h-8 rounded-full bg-violet-300 text-white flex items-center justify-center text-sm font-medium">
+          {partnerName?.[0]?.toUpperCase() || "?"}
+        </div>
+        <span className="font-medium text-gray-700">{partnerName || "chat"}</span>
+      </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         {messages.map((m) => (
           <div

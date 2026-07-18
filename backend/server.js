@@ -40,8 +40,9 @@ app.post("/api/signup", async (req, res) => {
     );
     const user = result.rows[0];
     const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET);
-    res.json({ token, user });
+    res.json({ token, user: { ...user, hasPin: false } });
   } catch (e) {
+    console.error("SIGNUP ERROR:", e);
     res.status(400).json({ error: "username taken" });
   }
 });
@@ -53,7 +54,7 @@ app.post("/api/login", async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.password_hash)))
     return res.status(401).json({ error: "bad credentials" });
   const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET);
-  res.json({ token, user: { id: user.id, username: user.username } });
+  res.json({ token, user: { id: user.id, username: user.username, hasPin: !!user.app_pin_hash } });
 });
 
 // ---------- app-lock PIN ----------
@@ -127,13 +128,25 @@ io.on("connection", (socket) => {
   socket.on("join_chat", (chatId) => socket.join(chatId));
 
   socket.on("send_message", async ({ chatId, content, mediaUrl, mediaType }) => {
-    const result = await pool.query(
-      `INSERT INTO messages (chat_id, sender_id, content, media_url, media_type, media_hidden)
-       VALUES ($1,$2,$3,$4,$5, $5 IS NOT NULL) RETURNING *`,
-      [chatId, socket.user.id, content || null, mediaUrl || null, mediaType || null]
-    );
-    io.to(chatId).emit("new_message", result.rows[0]);
-  });
+  const mediaHidden = mediaUrl != null;
+
+  const result = await pool.query(
+    `INSERT INTO messages
+      (chat_id, sender_id, content, media_url, media_type, media_hidden)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING *`,
+    [
+      chatId,
+      socket.user.id,
+      content ?? null,
+      mediaUrl ?? null,
+      mediaType ?? null,
+      mediaHidden,
+    ]
+  );
+
+  io.to(chatId).emit("new_message", result.rows[0]);
+});
 
   socket.on("reveal_media", async ({ messageId }) => {
     await pool.query("UPDATE messages SET media_hidden=false WHERE id=$1", [messageId]);
